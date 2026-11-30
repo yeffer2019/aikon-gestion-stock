@@ -1,8 +1,15 @@
+# funciones_sql.py
+# Todas las consultas a la base de datos (insertar, buscar, actualizar, eliminar).
+# Este archivo no usa input() ni print(): solo habla con la base.
+
 from sql import conectar
+
+# Las consultas usan "?" en lugar de pegar los valores en el texto.
+# Así se evita la inyección SQL (que alguien escriba código SQL como dato).
 
 
 def insertar_producto(nombre, descripcion, cantidad, precio, categoria):
-    """Inserta un producto nuevo y devuelve su ID."""
+    """Guarda un producto nuevo y devuelve el ID que se le asignó."""
     conexion = conectar()
     try:
         cursor = conexion.cursor()
@@ -12,13 +19,13 @@ def insertar_producto(nombre, descripcion, cantidad, precio, categoria):
             (nombre, descripcion, cantidad, precio, categoria),
         )
         conexion.commit()
-        return cursor.lastrowid
+        return cursor.lastrowid  # ID del producto recién insertado
     finally:
         conexion.close()
 
 
 def obtener_productos():
-    """Devuelve todos los productos."""
+    """Devuelve una lista con todos los productos, ordenados por ID."""
     conexion = conectar()
     try:
         cursor = conexion.cursor()
@@ -26,7 +33,7 @@ def obtener_productos():
             "SELECT id, nombre, descripcion, cantidad, precio, categoria "
             "FROM productos ORDER BY id"
         )
-        return cursor.fetchall()
+        return cursor.fetchall()  # fetchall: trae todas las filas
     finally:
         conexion.close()
 
@@ -41,18 +48,22 @@ def obtener_producto_por_id(id_producto):
             "FROM productos WHERE id = ?",
             (id_producto,),
         )
-        return cursor.fetchone()
+        return cursor.fetchone()  # fetchone: trae una sola fila (o None)
     finally:
         conexion.close()
 
 
 def buscar_productos_por_texto(campo, texto):
-    """Búsqueda opcional por 'nombre' o 'categoria' (coincidencia parcial)."""
+    """Busca por 'nombre' o 'categoria'. Encuentra coincidencias parciales:
+    buscar 'remera' encuentra 'remera hit' y 'remera air'."""
+    # El nombre de la columna no se puede pasar con "?", por eso se
+    # controla que sea uno de los dos permitidos antes de usarlo.
     if campo not in ("nombre", "categoria"):
         raise ValueError("Campo de búsqueda no válido")
     conexion = conectar()
     try:
         cursor = conexion.cursor()
+        # LIKE con % antes y después busca el texto en cualquier parte
         cursor.execute(
             f"SELECT id, nombre, descripcion, cantidad, precio, categoria "
             f"FROM productos WHERE {campo} LIKE ? ORDER BY id",
@@ -64,7 +75,7 @@ def buscar_productos_por_texto(campo, texto):
 
 
 def actualizar_producto(id_producto, nombre, descripcion, cantidad, precio, categoria):
-    """Actualiza todos los datos de un producto. Devuelve True si existía."""
+    """Cambia todos los datos de un producto. Devuelve True si existía."""
     conexion = conectar()
     try:
         cursor = conexion.cursor()
@@ -74,13 +85,13 @@ def actualizar_producto(id_producto, nombre, descripcion, cantidad, precio, cate
             (nombre, descripcion, cantidad, precio, categoria, id_producto),
         )
         conexion.commit()
-        return cursor.rowcount > 0
+        return cursor.rowcount > 0  # rowcount: cuántas filas se modificaron
     finally:
         conexion.close()
 
 
 def eliminar_producto(id_producto):
-    """Elimina un producto por ID. Devuelve True si existía."""
+    """Borra un producto por su ID. Devuelve True si existía."""
     conexion = conectar()
     try:
         cursor = conexion.cursor()
@@ -92,7 +103,8 @@ def eliminar_producto(id_producto):
 
 
 def obtener_productos_bajo_stock(limite):
-    """Devuelve los productos con cantidad igual o inferior al límite."""
+    """Devuelve los productos con cantidad igual o menor al límite.
+    Salen primero los que tienen menos unidades."""
     conexion = conectar()
     try:
         cursor = conexion.cursor()
